@@ -1,5 +1,6 @@
 "use client";
 
+import { imprimirTicket } from "@/lib/ticket";
 import { useEffect, useState } from "react";
 import { api } from "@/services/api";
 import { Button } from "@/components/ui/button";
@@ -131,21 +132,12 @@ export default function NominasPage() {
   async function pagarNomina(id_empleado: number) {
     try {
       const response = await api.post(
-        `/nominas/imprimir-y-pagar/${id_empleado}`,
-        {},
-        { responseType: "blob" }
+        `/nominas/imprimir-y-pagar/${id_empleado}?formato=ticket`
       );
 
-      const url  = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement("a");
-      link.href  = url;
-      link.setAttribute("download", `Recibo_Pago_${id_empleado}.docx`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
+      imprimirTicket(response.data);
 
-      alert("¡Pago liquidado y recibo descargado!");
+      alert("¡Pago liquidado! Imprimiendo recibo...");
       obtenerNominas();
     } catch (error) {
       console.error(error);
