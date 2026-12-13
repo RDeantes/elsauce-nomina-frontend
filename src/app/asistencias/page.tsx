@@ -3,17 +3,38 @@
 import { useEffect, useState } from "react";
 import { api } from "@/services/api";
 import { Input } from "@/components/ui/input";
+import { generarActaFalta } from "@/lib/actas";
+
+const PUESTOS: Record<number, string> = {
+  1: "AUXILIAR GENERAL",
+  2: "AUXILIAR MARQUETING",
+  3: "AUXILIAR OP",
+  4: "AYUDANTE DE COCINA",
+  5: "CAJERO",
+  6: "CAPITAN DE MESEROS",
+  7: "COCINERO",
+  8: "GERENTE GENERAL",
+  9: "MESERO",
+  10: "REPARTIDOR",
+  11: "RUNNER",
+  12: "VENDEDOR",
+};
 
 export default function AsistenciasPage() {
 
   const [fecha, setFecha]             = useState("");
   const [asistencias, setAsistencias] = useState([]);
+  const [empleados, setEmpleados]     = useState<any[]>([]);
 
   useEffect(() => {
     const hoy = new Date().toISOString().split("T")[0];
     setFecha(hoy);
     api.get(`/asistencias?fecha=${hoy}`)
       .then(res => setAsistencias(res.data))
+      .catch(err => console.log(err));
+    // Empleados: para obtener puesto y apellido materno al generar actas
+    api.get("/empleados")
+      .then(res => setEmpleados(res.data))
       .catch(err => console.log(err));
   }, []);
 
@@ -40,6 +61,38 @@ export default function AsistenciasPage() {
     } catch (error) {
       console.log(error);
       alert("Error justificando falta");
+    }
+  }
+
+  async function descargarActa(asistencia: any) {
+    try {
+      const emp = empleados.find(
+        (e: any) => Number(e.id_empleado) === Number(asistencia.id_empleado)
+      );
+      const e = asistencia.empleados || {};
+      const nombre = [
+        e.nombre ?? emp?.nombre,
+        e.apellido_paterno ?? emp?.apellido_paterno,
+        e.apellido_materno ?? emp?.apellido_materno,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toUpperCase();
+
+      const puesto =
+        e.puestos?.nombre ||
+        emp?.puestos?.nombre ||
+        PUESTOS[Number(emp?.puesto_id ?? e.puesto_id)] ||
+        "";
+
+      await generarActaFalta({
+        nombre,
+        puesto,
+        fecha: String(asistencia.fecha).slice(0, 10),
+      });
+    } catch (error) {
+      console.log(error);
+      alert("Error generando el acta");
     }
   }
 
@@ -124,12 +177,20 @@ export default function AsistenciasPage() {
 
                     <td className="px-6 py-4">
                       {asistencia.estatus === "FALTA" ? (
-                        <button
-                          onClick={() => justificarFalta(asistencia.id_empleado, asistencia.fecha)}
-                          className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-sm"
-                        >
-                          Justificar falta
-                        </button>
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => justificarFalta(asistencia.id_empleado, asistencia.fecha)}
+                            className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-sm"
+                          >
+                            Justificar falta
+                          </button>
+                          <button
+                            onClick={() => descargarActa(asistencia)}
+                            className="bg-gray-800 hover:bg-gray-900 text-white px-3 py-1 rounded text-sm"
+                          >
+                            Generar acta administrativa
+                          </button>
+                        </div>
                       ) : "-"}
                     </td>
 
